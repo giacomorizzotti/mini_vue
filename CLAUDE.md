@@ -59,7 +59,7 @@ The exception is the locale code. `useLocale`, `detectInitialLocale`, `localeRou
 
 ### Stores
 
-- `stores/auth.js` — full PKCE OAuth2 flow (code verifier/challenge generation, token storage in localStorage, `authFetch` wrapper). **Expects the consuming project to provide `@/config/auth`** exporting `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `OAUTH_SCOPE`, `OAUTH_TOKEN_ENDPOINT`, `OAUTH_REVOKE_ENDPOINT`, `OAUTH_USERINFO_ENDPOINT` — this is an implicit contract, not enforced by this repo. `views/LoginView.vue` also needs `OAUTH_AUTHORIZE_ENDPOINT`.
+- `stores/auth.js` — full PKCE OAuth2 flow (code verifier/challenge generation, token storage in localStorage, `authFetch` wrapper). **Expects the consuming project to provide `@/config/auth`** exporting `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `OAUTH_SCOPE`, `OAUTH_TOKEN_ENDPOINT`, `OAUTH_REVOKE_ENDPOINT`, `OAUTH_USERINFO_ENDPOINT` — this is an implicit contract, not enforced by this repo. `views/LoginView.vue` also needs `OAUTH_AUTHORIZE_ENDPOINT`. Since 2026-12-04 `buildAuthorizeUrl` and `initiateLogin` take an optional third argument, `{ resource }` (RFC 8707: a URL or a list of URLs, sent as repeated `resource` parameters), for an app that forwards its user's token to another app's API (Smista calls jpm's: the auth server then puts jpm's roles in the token). Only the authorize request carries it; the token request and refreshes inherit it on the auth server. Left out, the URL is unchanged. It's an argument, not a new `@/config/auth` export, because every project's config would then have to define it or its build would fail.
 - `stores/config.js` — app config store.
 
 ## Design conventions (from the original README, still accurate)

@@ -275,7 +275,14 @@ export const useAuthStore = defineStore('auth', () => {
     // returned instead of navigated to — for a caller that needs to detour
     // through another page first (e.g. an invite-gated registration form on
     // the auth server) before continuing the authorization-code flow.
-    async function buildAuthorizeUrl(authorizeEndpoint, redirectUri) {
+    //
+    // `resource` (optional, RFC 8707): the API the token is for, as a URL or
+    // a list of URLs, for an app that forwards its user's token to another
+    // app's API (Smista calls jpm's). The auth server binds the token to it
+    // and, for an API it maps, puts that API's roles in the token. Only the
+    // authorize request needs it: the token request and every refresh
+    // inherit it. Left out, the URL is exactly what it was before.
+    async function buildAuthorizeUrl(authorizeEndpoint, redirectUri, { resource } = {}) {
         const verifier = generateCodeVerifier()
         const challenge = await generateCodeChallenge(verifier)
         const state = generateCodeVerifier()
@@ -292,12 +299,16 @@ export const useAuthStore = defineStore('auth', () => {
             code_challenge_method: 'S256',
             state,
         })
+        // Repeated, not space-separated: that's how RFC 8707 asks for several.
+        for (const uri of [resource].flat().filter(Boolean)) {
+            params.append('resource', uri)
+        }
 
         return `${authorizeEndpoint}?${params.toString()}`
     }
 
-    async function initiateLogin(authorizeEndpoint, redirectUri) {
-        window.location.href = await buildAuthorizeUrl(authorizeEndpoint, redirectUri)
+    async function initiateLogin(authorizeEndpoint, redirectUri, options = {}) {
+        window.location.href = await buildAuthorizeUrl(authorizeEndpoint, redirectUri, options)
     }
 
     async function handleCallback(code, redirectUri) {
