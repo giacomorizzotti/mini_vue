@@ -1,11 +1,16 @@
 <script setup>
   import { computed } from 'vue'
+  import { boxBackgroundClass } from '../composables/boxBackground'
 
   const props = defineProps({
+    // Unused: a row of boxes has no width class of its own (size its Box
+    // children). Kept so callers that pass it don't break.
     size: {
       type: [Number, String],
       default: null
     },
+    // Same names as Box's background (since 2026-12-14; before, both
+    // background and square did nothing here).
     background: [String],
     square: {
       type:[Boolean], 
@@ -103,6 +108,16 @@
     // Half height
     if (props.hh === true) {
       classes.push('hh')
+    }
+
+    // Background color, as on Box
+    const backgroundClass = boxBackgroundClass(props.background)
+    if (backgroundClass) {
+      classes.push(backgroundClass)
+    }
+    // Square
+    if (props.square) {
+      classes.push('square')
     }
 
     // Containment context for children's responsive sizing (see _box.scss)

@@ -1,4 +1,8 @@
 <script setup>
+  // These props are unused: Footer only wraps its slot in footer#footer. Put
+  // FooterLogo and FooterCopy (which take the same details) inside it. They
+  // are kept so callers that pass them don't break, and not rendered, because
+  // their defaults would then appear in every footer that doesn't pass them.
   const props = defineProps({
     logoUrl: {
       type: [String],

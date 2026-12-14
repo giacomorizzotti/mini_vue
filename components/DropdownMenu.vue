@@ -1,8 +1,8 @@
 <template>
-  <li :class="['menu-item', 'drop-down', triggerClass]">
+  <li ref="root" :class="['menu-item', 'drop-down', triggerClass]">
     <a 
       href="#" 
-      @click.prevent="isMobile ? toggleDropdown() : null"
+      @click.prevent="isMobile || hasClickToggle ? toggleDropdown() : null"
       @mouseover="!isMobile && hasHoverOpen ? openDropdown() : null"
       @mouseout="!isMobile && hasHoverClose ? closeDropdown() : null"
     >
@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useMobileDetection } from '../composables/useMobileDetection'
 
 const props = defineProps({
@@ -72,6 +72,18 @@ const closeDropdown = () => {
 const toggleDropdown = () => {
   isOpen.value = !isOpen.value
 }
+
+// clickToggle: a click opens and closes the menu on a desktop too, and a click
+// anywhere else closes it. (Until 2026-12-14 it only added the "c" class, so a
+// click did nothing on a desktop.) On a phone a click always toggles.
+const root = ref(null)
+function closeOnOutsideClick(event) {
+  if (isOpen.value && hasClickToggle.value && root.value && !root.value.contains(event.target)) {
+    closeDropdown()
+  }
+}
+onMounted(() => document.addEventListener('click', closeOnOutsideClick))
+onUnmounted(() => document.removeEventListener('click', closeOnOutsideClick))
 </script>
 
 <style scoped>

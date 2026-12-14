@@ -7,7 +7,7 @@ import { ref } from 'vue'
  * Dropdown group:
  * {
  *   key: 'wolf',              // unique key, used for toggle state
- *   icon: 'iconoir-wolf',     // iconoir class for the trigger button (string = CSS class, object = Vue component)
+ *   icon: 'iconoir-wolf',     // icon for the trigger button: a string is a CSS class (iconoir's web font), an object a Vue component (@iconoir/vue)
  *   iconClass: 'aroma-text',  // optional extra CSS class on the icon element
  *   label: 'Link',            // label text for the trigger button
  *   items: [                  // submenu items
@@ -24,6 +24,9 @@ import { ref } from 'vue'
  *   id: 'admin-menu-toggle',  // optional
  *   classes: 'aroma-bg aroma-dark-bg-hover', // optional extra classes
  * }
+ *
+ * Callback instead of a link: pass onClick (called with no arguments); the
+ * click then stays on the page. An entry with href and no onClick navigates.
  */
 const props = defineProps({
   groups: {
@@ -41,6 +44,23 @@ function toggleGroup(key) {
 function closeAll() {
   openGroup.value = null
 }
+
+// An entry with onClick runs it and stays on the page; one with only href
+// navigates; one with neither does nothing. (Until 2026-12-14 every click was
+// cancelled, so an href never navigated.)
+function activate(event, entry) {
+  if (entry.onClick) {
+    event.preventDefault()
+    entry.onClick()
+  } else if (!entry.href) {
+    event.preventDefault()
+  }
+}
+
+// A string icon is a CSS class (iconoir's web font, `iconoir-wolf`); anything
+// else is a component (`@iconoir/vue`). <component :is> with a string used to
+// render an unknown element named after the class, so nothing showed.
+const isIconClass = (icon) => typeof icon === 'string'
 </script>
 
 <template>
@@ -56,7 +76,8 @@ function closeAll() {
                         :class="[{ clicked: openGroup === group.key }, group.classes]"
                         @mousedown.prevent="toggleGroup(group.key)"
                     >
-                        <component :is="group.icon" class="icon" :class="group.iconClass"/>
+                        <i v-if="isIconClass(group.icon)" class="icon" :class="[group.icon, group.iconClass]" aria-hidden="true"></i>
+                        <component v-else-if="group.icon" :is="group.icon" class="icon" :class="group.iconClass"/>
                         <span class="label">{{ group.label }}</span>
                     </a>
 
@@ -65,9 +86,10 @@ function closeAll() {
                             <a
                                 :href="item.onClick ? '#' : (item.href ?? '#')"
                                 :class="item.classes"
-                                @click.prevent="item.onClick ? item.onClick() : null"
+                                @click="activate($event, item)"
                             >
-                                <component :is="item.icon" v-if="item.icon" class="icon" :class="item.iconClass"/>
+                                <i v-if="isIconClass(item.icon)" class="icon" :class="[item.icon, item.iconClass]" aria-hidden="true"></i>
+                                <component v-else-if="item.icon" :is="item.icon" class="icon" :class="item.iconClass"/>
                                 {{ item.label }}
                             </a>
                         </li>
@@ -80,9 +102,10 @@ function closeAll() {
                         :id="group.id"
                         :href="group.onClick ? '#' : (group.href ?? '#')"
                         :class="group.classes"
-                        @click.prevent="group.onClick ? group.onClick() : null"
+                        @click="activate($event, group)"
                     >
-                        <component :is="group.icon" class="icon" :class="group.iconClass"/>
+                        <i v-if="isIconClass(group.icon)" class="icon" :class="[group.icon, group.iconClass]" aria-hidden="true"></i>
+                        <component v-else-if="group.icon" :is="group.icon" class="icon" :class="group.iconClass"/>
                         <span class="label">{{ group.label }}</span>
                     </a>
                 </template>

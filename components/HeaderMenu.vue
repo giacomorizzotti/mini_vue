@@ -15,8 +15,11 @@ const props = defineProps({
     type: [Boolean],
     default: true
   },
+  // true, 'top' (inverted only at the top of the page) or 'scroll' (only once
+  // scrolled). String accepted since 2026-12-14: before, 'top' and 'scroll'
+  // failed the type check with a warning.
   invert: {
-    type: [Boolean],
+    type: [Boolean, String],
     default: null
   }
 })
@@ -24,8 +27,10 @@ const props = defineProps({
 const headerMenuClasses = computed(() => {
   const classes = [ 'p-0', scrollClass.value, menuStateClass.value ]
   if (props.invert === true) classes.push("invert")
-  if (props.invert === 'top') classes.push("invert-top")
-  if (props.invert === 'scroll' || props.invert === 'scrolled') classes.push("invert-scrolled")
+  // mini's CSS styles top-inv and scroll-inv; invert-top and invert-scrolled
+  // are kept for sites that style them (until 2026-12-14 they were the only ones).
+  if (props.invert === 'top') classes.push("invert-top", "top-inv")
+  if (props.invert === 'scroll' || props.invert === 'scrolled') classes.push("invert-scrolled", "scroll-inv")
   return classes
 })
 

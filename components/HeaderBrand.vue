@@ -17,6 +17,8 @@ const props = defineProps({
     type: [String, null],
     default: undefined
   },
+  // Unused: the menu toggle is HeaderMenu's (its menuToggle prop). Kept so
+  // callers that pass it don't break.
   menuToggle: {
     type: [Boolean],
     default: true
@@ -57,12 +59,16 @@ const resolvedLogo = computed(() => {
   return resolveWithBaseUrl(logoToUse)
 })
 
+// The title prop is HTML, written by the app (`<span class='light'>mini</span>`).
+const titleIsHtml = computed(() => typeof props.title === 'string' && props.title.trim() !== '')
 const resolvedTitle = computed(() => {
   // Explicit null = suppress title entirely
   if (props.title === null) return ''
   // Non-empty string = use it
-  if (typeof props.title === 'string' && props.title.trim()) return props.title
-  // Not passed (undefined) = fall back to document.title
+  if (titleIsHtml.value) return props.title
+  // Not passed (undefined) = fall back to document.title, which is plain text
+  // and may hold what a user wrote (a page named after a record), so it's
+  // rendered as text, not HTML (since 2026-12-14).
   if (typeof document !== 'undefined' && typeof document.title === 'string' && document.title.trim()) {
     return document.title
   }
@@ -75,8 +81,10 @@ const brandLinkProps = computed(() => (router ? { to: { name: props.homeRouteNam
 const headerBrandClasses = computed(() => {
   const classes = [ 'p-0', scrollClass.value, menuStateClass.value ]
   if (props.invert === true) classes.push("invert")
-  if (props.invert === 'top') classes.push("invert-top")
-  if (props.invert === 'scroll' || props.invert === 'scrolled') classes.push("invert-scrolled")
+  // mini's CSS styles top-inv and scroll-inv; invert-top and invert-scrolled
+  // are kept for sites that style them (until 2026-12-14 they were the only ones).
+  if (props.invert === 'top') classes.push("invert-top", "top-inv")
+  if (props.invert === 'scroll' || props.invert === 'scrolled') classes.push("invert-scrolled", "scroll-inv")
   return classes
 })
 const headerBrandLogoBoxClasses = computed(() => {
@@ -97,7 +105,8 @@ const headerBrandLogoBoxClasses = computed(() => {
       </Box>
       <Box class="title-box" v-if="resolvedTitle">
         <component :is="brandLinkComponent" v-bind="brandLinkProps" class="">
-          <h3 class="site-title" v-html="resolvedTitle"/>
+          <h3 v-if="titleIsHtml" class="site-title" v-html="resolvedTitle"/>
+          <h3 v-else class="site-title">{{ resolvedTitle }}</h3>
         </component>
       </Box>
     </Boxes>

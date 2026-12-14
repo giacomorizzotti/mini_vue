@@ -2,12 +2,14 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMenuState } from '@/mini/composables/useMenuState'
-const { menuStateClass } = useMenuState()
+const { menuStateClass, isMenuOpen, menuClose } = useMenuState()
 import { useScrollState } from '@/mini/composables/useScrollState'
 import { PageSearch } from '@iconoir/vue'
 const { scrollClass } = useScrollState()
 
 const props = defineProps({
+  // Close the side menu when a link is picked, as Menu's menuCloseOnClick
+  // does (wired 2026-12-14; until then it did nothing).
   menuToggleOnClick: {
     type: [Boolean],
     default: false
@@ -16,8 +18,11 @@ const props = defineProps({
     type: [String],
     default: 'row'
   },
+  // true, 'top' (inverted only at the top of the page) or 'scroll' (only once
+  // scrolled). String accepted since 2026-12-14: before, 'top' and 'scroll'
+  // failed the type check with a warning.
   invert: {
-    type: [Boolean],
+    type: [Boolean, String],
     default: null
   }
 })
@@ -33,10 +38,16 @@ const directionClass = computed(() => {
 const menuClass = computed(() => {
   const classes = [ scrollClass.value, menuStateClass.value ]
   if (props.invert === true) classes.push("invert")
-  if (props.invert === 'top') classes.push("invert-top")
-  if (props.invert === 'scroll' || props.invert === 'scrolled') classes.push("invert-scrolled")
+  // mini's CSS styles top-inv and scroll-inv; invert-top and invert-scrolled
+  // are kept for sites that style them (until 2026-12-14 they were the only ones).
+  if (props.invert === 'top') classes.push("invert-top", "top-inv")
+  if (props.invert === 'scroll' || props.invert === 'scrolled') classes.push("invert-scrolled", "scroll-inv")
   return classes
 })
+
+function onItemClick() {
+  if (props.menuToggleOnClick && isMenuOpen.value) menuClose()
+}
 
 const menuItems = ref([])
 const activeSection = ref(null)
@@ -97,7 +108,7 @@ onUnmounted(() => { if (observer) observer.disconnect() })
         :class="{ active: activeSection === item.id }"
         :key="item.id"
       >
-        <a :href="item.link">{{ item.title }}</a>
+        <a :href="item.link" @click="onItemClick">{{ item.title }}</a>
       </li>
     </ul>
   </nav>

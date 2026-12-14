@@ -110,48 +110,6 @@ export const useAuthStore = defineStore('auth', () => {
         return payload
     }
 
-    async function loginWithPassword(username, password) {
-        authError.value = ''
-        isLoading.value = true
-
-        try {
-            const formData = tokenFormData({
-                grant_type: 'password',
-                username,
-                password,
-                scope: OAUTH_SCOPE,
-            })
-
-            const response = await fetch(OAUTH_TOKEN_ENDPOINT, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: formData.toString(),
-            })
-
-            const payload = await response.json().catch(() => ({}))
-
-            if (!response.ok || !payload.access_token) {
-                const message = payload.error_description || payload.error || 'Invalid credentials'
-                throw new Error(message)
-            }
-
-            persistTokens({
-                accessTokenValue: payload.access_token,
-                refreshTokenValue: payload.refresh_token,
-                expiresInSeconds: payload.expires_in,
-            })
-
-            await fetchUserInfo().catch(() => null)
-            return true
-        } catch (error) {
-            clearSession()
-            authError.value = error instanceof Error ? error.message : 'Login failed'
-            return false
-        } finally {
-            isLoading.value = false
-        }
-    }
-
     // RFC 6749 §6 — form-encoded grant_type=refresh_token against the same
     // OAuth2 token endpoint used for login (this server doesn't speak simplejwt).
     //
@@ -311,15 +269,24 @@ export const useAuthStore = defineStore('auth', () => {
         window.location.href = await buildAuthorizeUrl(authorizeEndpoint, redirectUri, options)
     }
 
-    async function handleCallback(code, redirectUri) {
+    // returnedState: the state the auth server sent back. Optional: left out,
+    // it's read from the callback URL's query string. Since 2026-12-14 a state
+    // that doesn't match the one buildAuthorizeUrl stored is refused (the
+    // callback pages already checked it; now the store does too). A callback
+    // URL without one is let through as before.
+    async function handleCallback(code, redirectUri, returnedState) {
         authError.value = ''
         isLoading.value = true
         try {
             const verifier = sessionStorage.getItem('pkce_verifier')
+            const expectedState = sessionStorage.getItem('pkce_state')
             sessionStorage.removeItem('pkce_verifier')
             sessionStorage.removeItem('pkce_state')
 
             if (!verifier) throw new Error('Missing PKCE verifier')
+
+            const state = returnedState ?? new URLSearchParams(window.location.search).get('state')
+            if (state != null && state !== expectedState) throw new Error('State mismatch')
 
             const formData = new URLSearchParams({
                 grant_type: 'authorization_code',
@@ -399,7 +366,6 @@ export const useAuthStore = defineStore('auth', () => {
         isLoading,
         authError,
         authHeaders,
-        loginWithPassword,
         buildAuthorizeUrl,
         initiateLogin,
         handleCallback,
