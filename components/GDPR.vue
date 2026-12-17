@@ -52,6 +52,7 @@ const TRANSLATIONS = {
     statusPrefix:  'Scelta:',
     statusGranted: 'sì',
     statusDenied:  'no',
+    closeLabel:    'Chiudi',
   },
   en: {
     title:         'We use analytics tools',
@@ -64,6 +65,7 @@ const TRANSLATIONS = {
     statusPrefix:  'Choice:',
     statusGranted: 'yes',
     statusDenied:  'no',
+    closeLabel:    'Close',
   },
   fr: {
     title:         'Nous utilisons des outils d\'analyse',
@@ -76,6 +78,7 @@ const TRANSLATIONS = {
     statusPrefix:  'Choix :',
     statusGranted: 'oui',
     statusDenied:  'non',
+    closeLabel:    'Fermer',
   },
   de: {
     title:         'Wir verwenden Analyse-Tools',
@@ -88,6 +91,7 @@ const TRANSLATIONS = {
     statusPrefix:  'Auswahl:',
     statusGranted: 'ja',
     statusDenied:  'nein',
+    closeLabel:    'Schließen',
   },
 }
 
@@ -150,7 +154,11 @@ function readStatus() {
        : null
 }
 
-const status     = computed(readStatus)
+// A ref, set again by accept() and deny(): a computed over document.cookie,
+// which Vue can't track, kept the value from the first render, so after a
+// choice made on the same page the × did nothing and the status line stayed
+// empty (or wrong) until a reload (fixed 2026-12-17).
+const status     = ref(readStatus())
 const statusText = computed(() => {
   if (status.value === 'granted') return t('statusGranted')
   if (status.value === 'denied')  return t('statusDenied')
@@ -174,6 +182,7 @@ function hideOverlay() {
 // ── Actions ──────────────────────────────────────────────────────────────────
 function accept() {
   setCookie(COOKIE_NAME, props.version ? `granted:${props.version}` : 'granted', COOKIE_DAYS)
+  status.value = 'granted'
   document.body.classList.remove('consent-pending')
   hideOverlay()
   bannerState.value = 'mini'
@@ -182,6 +191,7 @@ function accept() {
 
 function deny() {
   setCookie(COOKIE_NAME, props.version ? `denied:${props.version}` : 'denied', COOKIE_DAYS)
+  status.value = 'denied'
   document.body.classList.remove('consent-pending')
   hideOverlay()
   bannerState.value = 'mini'
@@ -192,8 +202,13 @@ function open() {
   bannerState.value = 'open'
 }
 
+// Before a choice, the × refuses, as "Technical cookies only" does: Italy's
+// Garante (cookie guidelines, 2021) asks for an X that closes the banner
+// without consent, keeping only technical cookies. Until 2026-12-17 it did
+// nothing until the visitor chose.
 function close() {
   if (status.value) bannerState.value = 'mini'
+  else deny()
 }
 
 function handleBannerClick() {
@@ -202,7 +217,7 @@ function handleBannerClick() {
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 onMounted(() => {
-  const s = readStatus()
+  const s = status.value
   if (s === 'granted') {
     bannerState.value = 'mini'
     emit('accept')
@@ -232,7 +247,10 @@ onMounted(() => {
     @click="handleBannerClick"
   >
     <p class="cookie-icon lh-08"><HalfCookie class="white-text" width="32px" height="32px"/></p>
-    <a data-consent-close @click.stop="close">×</a>
+    <!-- A link without href can't be reached with Tab: role, tabindex and
+         the keys make it a button, as Modal's close icon (2026-12-17). -->
+    <a data-consent-close role="button" tabindex="0" :aria-label="t('closeLabel')"
+       @click.stop="close" @keydown.enter.prevent.stop="close" @keydown.space.prevent.stop="close">×</a>
 
     <!-- @click.stop on the wrapper: any click inside (including slotted links)
          is contained and won't re-trigger handleBannerClick on the parent -->
